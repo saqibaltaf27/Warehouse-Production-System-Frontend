@@ -137,12 +137,44 @@ const emptyForm = () => ({
   footerNotes: [],
   conformityOptions: [],
   conformity: "",
+  headerExtras: [],
   templateKey: "",
   approvalStatus: "APPROVED",
   analyzedBy: { name: "", title: "QC Analyst", date: getTodayFormattedUpper() },
   checkedBy: { name: "", title: "QC Officer", date: getTodayFormattedUpper() },
   approvedBy: { name: "", title: "QC Manager", date: getTodayFormattedUpper() },
 });
+
+const KNOWN_HEADER_KEYS = new Set([
+  "pack presentation",
+  "composition",
+  "specifications",
+  "revision no",
+  "test procedure no",
+]);
+
+const extraHeaderFields = (header) => {
+  if (!header || typeof header !== "object" || Array.isArray(header)) return [];
+  return Object.entries(header)
+    .filter(([key]) => !KNOWN_HEADER_KEYS.has(String(key).trim().toLowerCase()))
+    .map(([key, value]) => ({
+      key,
+      value:
+        value == null
+          ? ""
+          : typeof value === "object"
+            ? JSON.stringify(value)
+            : String(value),
+    }));
+};
+
+const extraHeaderRows = (data) =>
+  (Array.isArray(data?.headerExtras) ? data.headerExtras : [])
+    .map(
+      (item) =>
+        `<tr><th>${escapeHtml(item.key)}:</th><td colspan="3">${escapeHtml(item.value)}</td></tr>`,
+    )
+    .join("");
 
 const emptyHeaderExtras = () => ({
   nominalVolume: "",
@@ -414,7 +446,8 @@ const buildCoaPrintHtml = (data) => {
       <tr><th>Registration No:</th><td>${escapeHtml(data.reg)}</td><th>Revision No:</th><td>${escapeHtml(data.revisionNo)}</td></tr>
       <tr><th>CAT No:</th><td>${escapeHtml(data.catNo)}</td><th>CoA Issuance Date:</th><td>${escapeHtml(data.issueDate)}</td></tr>
       <tr><th>Test Procedure No:</th><td>${escapeHtml(data.sopNo)}</td><th>Manufacturing Date:</th><td>${escapeHtml(data.mfgDate)}</td></tr>
-      <tr><th>Analyst Name:</th><td>${escapeHtml(data.analyzedBy?.name || data.analyzedBy?.title || "QC Analyst")}</td><th>${String(data.templateKey) === "2" ? "Strip Expiry Date:" : "Expiry Date:"}</th><td>${escapeHtml(data.expDate)}</td></tr>`
+      <tr><th>Analyst Name:</th><td>${escapeHtml(data.analyzedBy?.name || data.analyzedBy?.title || "QC Analyst")}</td><th>${String(data.templateKey) === "2" ? "Strip Expiry Date:" : "Expiry Date:"}</th><td>${escapeHtml(data.expDate)}</td></tr>
+      ${extraHeaderRows(data)}`
           : isRTest
             ? `<tr><th>Product Name:</th><td colspan="3">${escapeHtml(data.product || data.productTop)}</td></tr>
       <tr><th>Component:</th><td colspan="3">${escapeHtml(data.component)}</td></tr>
@@ -425,7 +458,8 @@ const buildCoaPrintHtml = (data) => {
       <tr><th>Registration No:</th><td>${escapeHtml(data.reg)}</td><th>Revision No:</th><td>${escapeHtml(data.revisionNo)}</td></tr>
       <tr><th>CAT No:</th><td>${escapeHtml(data.catNo)}</td><th>CoA Issuance Date:</th><td>${escapeHtml(data.issueDate)}</td></tr>
       <tr><th>Specifications:</th><td>${escapeHtml(data.composition)}</td><th>Manufacturing Date:</th><td>${escapeHtml(data.mfgDate)}</td></tr>
-      <tr><th>Test Procedure No:</th><td>${escapeHtml(data.sopNo)}</td><th>Expiry Date:</th><td>${escapeHtml(data.expDate)}</td></tr>`
+      <tr><th>Test Procedure No:</th><td>${escapeHtml(data.sopNo)}</td><th>Expiry Date:</th><td>${escapeHtml(data.expDate)}</td></tr>
+      ${extraHeaderRows(data)}`
             : `<tr><th>Product Name:</th><td>${escapeHtml(data.product || data.productTop)}</td><th>Sampling Date:</th><td>${escapeHtml(data.samplingDate)}</td></tr>
       <tr><th>Product Code:</th><td>${escapeHtml(data.itemCode)}</td><th>Sample Quantity:</th><td>${escapeHtml(data.sampleQuantity)}</td></tr>
       <tr><th>Nominal Volume:</th><td>${escapeHtml(data.nominalVolume)}</td><th>Sample Completion Date:</th><td>${escapeHtml(data.sampleCompletionDate)}</td></tr>
@@ -435,7 +469,8 @@ const buildCoaPrintHtml = (data) => {
       <tr><th>Registration No:</th><td>${escapeHtml(data.reg)}</td><th>Manufacturing Date:</th><td>${escapeHtml(data.mfgDate)}</td></tr>
       <tr><th>CAT No:</th><td>${escapeHtml(data.catNo)}</td><th>Expiry Date:</th><td>${escapeHtml(data.expDate)}</td></tr>
       <tr><th>Tube Type:</th><td>${escapeHtml(data.processStage)}</td><th>Test Procedure No:</th><td>${escapeHtml(data.sopNo)}</td></tr>
-      <tr><th>Specifications:</th><td colspan="3">${escapeHtml(data.composition)}</td></tr>`
+      <tr><th>Specifications:</th><td colspan="3">${escapeHtml(data.composition)}</td></tr>
+      ${extraHeaderRows(data)}`
       }
     </table>
     <div class="coa-table-section">
@@ -865,6 +900,7 @@ const COA = ({ clearance = false }) => {
           revisionNo: templateHeader?.["Revision No"] || prev.revisionNo,
           sopNo:
             templateHeader?.["Test Procedure No"] || firstBatch?.bmrNo || "",
+          headerExtras: extraHeaderFields(templateHeader),
           footerNotes: templateFooter?.Notes || [],
           conformityOptions:
             templateFooter?.StatementOfConformity?.Options || [],
@@ -913,6 +949,7 @@ const COA = ({ clearance = false }) => {
         sampleQuantity: formData.sampleQuantity,
         sampleCompletionDate: formData.sampleCompletionDate,
         conformity: formData.conformity,
+        headerExtras: formData.headerExtras || [],
         templateKey: formData.templateKey,
         approvalStatus: formData.approvalStatus,
       }),
@@ -1508,6 +1545,7 @@ const COA = ({ clearance = false }) => {
                             templateHeader?.["Revision No"] || prev.revisionNo,
                           sopNo:
                             templateHeader?.["Test Procedure No"] || prev.sopNo,
+                          headerExtras: extraHeaderFields(templateHeader),
                           testsFromTemplate: true,
                           locked: {
                             ...(prev.locked || {}),
@@ -2350,6 +2388,14 @@ const COA = ({ clearance = false }) => {
                     </tr>
                   </>
                 )}
+                {(formData.headerExtras || []).map((item) => (
+                  <tr key={item.key}>
+                    <th>{item.key}:</th>
+                    <td colSpan={3}>
+                      <input type="text" value={item.value} readOnly />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
 
